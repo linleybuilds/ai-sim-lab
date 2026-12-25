@@ -1,0 +1,1593 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>生物力学仿真实验台</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#edf1f6; --panel:#ffffff; --panel2:#f7fafd; --line:#d7e0ec; --line2:#b9c9dd;
+    --txt:#16233a; --mut:#46586f; --dim:#6b7d94;
+    --cy:#0369a1; --am:#b45309; --gr:#047857; --rd:#be123c; --vi:#6d28d9;
+    --track:#dbe5f1;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+  }
+  html{background:var(--bg);overscroll-behavior-y:none}
+  body{margin:0;background:
+      radial-gradient(900px 480px at 50% -10%,rgba(3,105,161,.08),transparent 60%),
+      radial-gradient(700px 420px at 90% 110%,rgba(180,83,9,.05),transparent 60%),
+      var(--bg);
+    color:var(--txt);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  .wrap{max-width:1440px;margin:0 auto;padding:18px 18px 26px}
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:16px;align-items:start}
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
+    border-radius:18px;padding:18px;box-shadow:0 8px 24px rgba(30,50,80,.06)}
+  .panel h2{font-size:13px;margin:0 0 4px;letter-spacing:.22em;color:var(--cy);font-weight:700}
+  .panel h2 .en{color:var(--dim);letter-spacing:.18em;font-family:var(--mono);font-size:10px;margin-left:8px}
+  .panel .sub{font-size:12px;color:var(--mut);margin:0 0 16px;line-height:1.6}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+  /* ---------- controls ---------- */
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+  .mode{appearance:none;text-align:left;cursor:pointer;border:1px solid var(--line);background:#fbfdff;color:var(--mut);
+    border-radius:14px;padding:12px;min-height:64px;font:inherit;transition:border-color .15s,background .15s,color .15s}
+  .mode .code{font-family:var(--mono);font-size:17px;font-weight:800;color:var(--dim);display:block}
+  .mode .name{font-size:13px;font-weight:700;color:var(--txt);display:block;margin-top:2px}
+  .mode .desc{font-size:11px;color:var(--dim);display:block;margin-top:2px;line-height:1.45}
+  .mode:hover{border-color:var(--line2)}
+  .mode.on{border-color:var(--cy);background:#e8f4fc;box-shadow:inset 0 0 0 1px var(--cy)}
+  .mode.on .code{color:var(--cy)}
+  .ctl{margin-bottom:20px}
+  .ctl:last-child{margin-bottom:2px}
+  .ctl-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .ctl-head label{font-size:14px;font-weight:700}
+  .ctl-head label span{color:var(--dim);font-size:11px;font-family:var(--mono);letter-spacing:.12em;margin-left:7px;font-weight:500}
+  .val{font-family:var(--mono);font-size:20px;font-weight:800;color:var(--cy)}
+  .val small{font-size:11px;color:var(--mut);font-weight:500;margin-left:2px}
+  .ctl.amber .val{color:var(--am)} .ctl.violet .val{color:var(--vi)}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;cursor:pointer;margin:0;touch-action:pan-y}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;
+    background:linear-gradient(90deg,var(--cy) var(--fill,50%),var(--track) var(--fill,50%))}
+  .ctl.amber input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#d97706 var(--fill,50%),var(--track) var(--fill,50%))}
+  .ctl.violet input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--vi) var(--fill,50%),var(--track) var(--fill,50%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+    background:#ffffff;border:3px solid var(--cy);margin-top:-9px;box-shadow:0 2px 8px rgba(30,50,80,.25)}
+  .ctl.amber input[type=range]::-webkit-slider-thumb{border-color:#d97706}
+  .ctl.violet input[type=range]::-webkit-slider-thumb{border-color:var(--vi)}
+  input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:var(--track)}
+  input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--cy)}
+  .ctl.amber input[type=range]::-moz-range-progress{background:#d97706}
+  .ctl.violet input[type=range]::-moz-range-progress{background:var(--vi)}
+  input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#ffffff;border:3px solid var(--cy)}
+  .scale{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);font-family:var(--mono);margin-top:1px}
+  .opt-hint{font-size:11.5px;color:var(--mut);margin-top:7px;line-height:1.5}
+  .opt-hint b{color:var(--gr);font-family:var(--mono)}
+  /* ---------- stage ---------- */
+  .stage-panel{padding:14px}
+  .stage-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 6px 12px;flex-wrap:wrap}
+  .stage-top .t{font-size:13px;letter-spacing:.22em;color:var(--cy);font-weight:700}
+  .stage-top .t span{color:var(--dim);font-family:var(--mono);font-size:10px;letter-spacing:.16em;margin-left:8px}
+  .stage{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#f8fafc}
+  canvas#sim{display:block;width:100%;height:560px}
+  .stage-foot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 6px 2px}
+  .chip{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:7px 12px;background:#fbfdff;min-height:32px;display:inline-flex;align-items:center;gap:7px}
+  .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+  /* ---------- feedback ---------- */
+  .score-hero{display:flex;align-items:center;gap:14px;background:#fbfdff;border:1px solid var(--line);
+    border-radius:16px;padding:10px 14px;margin-bottom:12px}
+  .ring{position:relative;width:84px;height:84px;flex:none}
+  .ring svg{display:block;width:84px;height:84px;transform:rotate(-90deg)}
+  .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;pointer-events:none}
+  .ring .num b{font-family:var(--mono);font-size:23px;line-height:1;font-weight:800;white-space:nowrap}
+  .ring .num span{font-size:9.5px;color:var(--dim);letter-spacing:.14em;line-height:1.2;margin-top:4px;white-space:nowrap}
+  .score-hero .grade{font-size:20px;font-weight:800}
+  .score-hero p{margin:4px 0 0;font-size:12.5px;color:var(--mut);line-height:1.55}
+  .score-hero .stage-label{margin-left:auto;text-align:right;font-size:12px;letter-spacing:.2em;
+    color:var(--cy);font-weight:700;white-space:nowrap}
+  .score-hero .stage-label span{display:block;color:var(--dim);font-family:var(--mono);
+    font-size:9.5px;letter-spacing:.14em;margin-top:3px;font-weight:500}
+  .metric{margin-bottom:15px}
+  .metric-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .metric-head .n{font-size:13.5px;font-weight:700}
+  .metric-head .n span{color:var(--dim);font-size:10.5px;font-family:var(--mono);letter-spacing:.1em;margin-left:6px;font-weight:500}
+  .metric-head .v{font-family:var(--mono);font-size:17px;font-weight:800}
+  .metric-head .v small{font-size:11px;color:var(--mut);font-weight:500}
+  .bar{height:9px;border-radius:99px;background:#e2e8f0;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;transition:width .25s ease,background .25s}
+  .metric .note{font-size:11.5px;color:var(--mut);margin-top:5px;line-height:1.5}
+  .wave-box{background:#fbfdff;border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px;margin-top:4px}
+  .wave-box .wt{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);letter-spacing:.14em;margin-bottom:6px}
+  .wave-box .wt b{color:var(--mut);font-family:var(--mono);letter-spacing:0}
+  canvas#wave{display:block;width:100%;height:74px}
+  .mini-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px}
+  .mini{background:#fbfdff;border:1px solid var(--line);border-radius:12px;padding:11px 10px;text-align:center}
+  .mini b{font-family:var(--mono);font-size:17px;display:block}
+  .mini span{font-size:11px;color:var(--dim);display:block;margin-top:3px;line-height:1.4}
+  /* ---------- sources ---------- */
+  .sources{margin-top:16px;padding:12px 18px}
+  .src-line{margin:0;font-size:12px;color:var(--mut);line-height:1.7}
+  .src-line a{color:var(--cy);text-decoration:none}
+  .src-line a:hover{text-decoration:underline}
+  .sources ul{margin:0;padding-left:18px;color:var(--mut);font-size:12px;line-height:1.85}
+  .sources a{color:var(--cy);text-decoration:none}
+  .sources a:hover{text-decoration:underline}
+  .sources .disc{margin:12px 2px 0;font-size:12px;color:var(--am);line-height:1.7}
+  /* ---------- 隐藏彩蛋 ---------- */
+  .stage.alarm{border-color:#fda4af;box-shadow:inset 0 0 0 1px #fda4af,0 0 0 4px rgba(225,29,72,.08)}
+  .egg-mask{position:fixed;inset:0;background:rgba(22,35,58,.45);display:none;place-items:center;
+    padding:20px;z-index:50}
+  .egg-mask.show{display:grid}
+  .egg{background:#ffffff;border:1px solid #fecdd3;border-radius:18px;max-width:440px;width:100%;
+    padding:24px;box-shadow:0 24px 60px rgba(22,35,58,.28);animation:egg-in .28s ease}
+  @keyframes egg-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.egg{animation:none}}
+  .egg .tag{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--rd);font-weight:700}
+  .egg h3{margin:8px 0 10px;font-size:23px;line-height:1.35}
+  .egg p{margin:0 0 12px;font-size:13.5px;color:var(--mut);line-height:1.75}
+  .egg .snap{font-family:var(--mono);font-size:12px;color:var(--txt);background:#fff1f2;
+    border:1px solid #fecdd3;border-radius:10px;padding:10px 12px;line-height:1.8;margin-bottom:16px}
+  .egg .btns{display:flex;gap:10px;flex-wrap:wrap}
+  .egg button{appearance:none;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;
+    border-radius:12px;padding:12px 16px;min-height:46px;flex:1}
+  .egg .approve{border:1px solid var(--rd);background:var(--rd);color:#ffffff}
+  .egg .reject{border:1px solid var(--line2);background:#fbfdff;color:var(--mut)}
+  /* ---------- 反馈单元说话气泡 ---------- */
+  .bubble{position:absolute;left:50%;top:60px;transform:translate(-50%,-100%) scale(.92);
+    background:#ffffff;border:1.5px solid #ea580c;color:#9a3412;border-radius:14px;
+    padding:8px 14px;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;
+    box-shadow:0 6px 18px rgba(154,52,18,.16);opacity:0;transition:opacity .18s,transform .18s;z-index:5}
+  .bubble.show{opacity:1;transform:translate(-50%,-100%) scale(1)}
+  .bubble::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;
+    background:#ffffff;border-right:1.5px solid #ea580c;border-bottom:1.5px solid #ea580c;
+    transform:translateX(-50%) rotate(45deg)}
+  @media (prefers-reduced-motion:reduce){.bubble{transition:none}}
+  .bubble.a{border-color:#0369a1;color:#075985;box-shadow:0 6px 18px rgba(3,105,161,.16)}
+  .bubble.a::after{border-right-color:#0369a1;border-bottom-color:#0369a1}
+  /* ---------- 实验对象离场横幅 ---------- */
+  .away-banner{position:absolute;left:50%;top:16px;transform:translate(-50%,-10px);z-index:6;
+    background:rgba(255,255,255,.95);border:1.5px solid #fda4af;border-radius:16px;
+    padding:12px 26px 11px;text-align:center;pointer-events:none;opacity:0;
+    box-shadow:0 12px 32px rgba(190,18,60,.16);transition:opacity .22s,transform .22s;max-width:92%}
+  .away-banner.show{opacity:1;transform:translate(-50%,0)}
+  .away-banner .big{font-size:30px;font-weight:900;letter-spacing:.06em;color:var(--rd);line-height:1.25;white-space:nowrap}
+  .away-banner .sub{font-size:13.5px;color:var(--mut);margin-top:3px;line-height:1.5}
+  .away-banner .sub b{font-family:var(--mono);font-size:17px;color:var(--rd)}
+  @media (prefers-reduced-motion:reduce){.away-banner{transition:none}}
+  /* ---------- 极端参数倒计时提示 ---------- */
+  .danger{position:absolute;left:12px;bottom:60px;z-index:6;width:208px;max-width:72%;
+    background:rgba(255,255,255,.96);border:1.5px solid #fda4af;border-radius:14px;
+    padding:10px 13px 11px;pointer-events:none;opacity:0;transform:translateY(6px);
+    box-shadow:0 10px 26px rgba(190,18,60,.16);transition:opacity .2s,transform .2s}
+  .danger.show{opacity:1;transform:none}
+  .danger .dt{font-size:13.5px;font-weight:800;color:var(--rd);line-height:1.4}
+  .danger .dt b{font-family:var(--mono);font-size:17px}
+  .danger .ds{font-size:11.5px;color:var(--mut);line-height:1.5;margin-top:2px}
+  .danger .track{height:8px;border-radius:99px;background:#ffe4e6;overflow:hidden;margin-top:8px}
+  .danger .fill{display:block;height:100%;width:0;border-radius:99px;background:#e11d48}
+  @media (prefers-reduced-motion:reduce){.danger{transition:none}}
+  /* ---------- 称号 / 操作按钮 / 报告卡 / 屏幕震动 ---------- */
+  .title-badge{display:inline-block;margin-left:8px;font-size:12px;font-weight:800;padding:4px 11px;
+    border-radius:999px;border:1px solid var(--line2);color:var(--mut);background:#fbfdff;vertical-align:2px}
+  .btn{appearance:none;font:inherit;font-size:14px;font-weight:700;cursor:pointer;border-radius:12px;
+    padding:13px 16px;min-height:48px;width:100%}
+  .btn.ghost{border:1px solid var(--line2);background:#fbfdff;color:var(--cy)}
+  .btn.ghost:hover{border-color:var(--cy)}
+  .btn.primary{border:1px solid var(--cy);background:var(--cy);color:#ffffff;margin-top:14px}
+  .action-row{margin-top:18px}
+  .report-mask{position:fixed;inset:0;background:rgba(22,35,58,.45);display:none;place-items:center;
+    padding:20px;z-index:50;overflow:auto}
+  .report-mask.show{display:grid}
+  .report-box{width:min(440px,100%)}
+  .report-box canvas{display:block;width:100%;height:auto;border-radius:16px;
+    box-shadow:0 24px 60px rgba(22,35,58,.28)}
+  .report-box .btns{display:flex;gap:10px;margin-top:14px}
+  .report-box .btns button{appearance:none;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;
+    border-radius:12px;padding:12px 16px;min-height:46px;flex:1}
+  .report-box .dl{border:1px solid var(--cy);background:var(--cy);color:#ffffff}
+  .report-box .close{border:1px solid var(--line2);background:#ffffff;color:var(--mut)}
+  @keyframes screen-shake{0%{transform:translate(0,0)}25%{transform:translate(1px,-1px)}
+    50%{transform:translate(-1px,1px)}75%{transform:translate(1px,1px)}100%{transform:translate(-1px,-1px)}}
+  .wrap.screen-shake{animation:screen-shake .12s infinite}
+  @media (prefers-reduced-motion:reduce){.wrap.screen-shake{animation:none}}
+  /* ---------- 彩蛋小弹窗 / 全屏星星 ---------- */
+  .toast{display:none;position:fixed;top:18px;left:50%;transform:translate(-50%,-16px);z-index:60;
+    background:#ffffff;border:1px solid #fcd34d;border-radius:16px;padding:14px 44px 14px 18px;
+    box-shadow:0 16px 40px rgba(22,35,58,.20);opacity:0;pointer-events:none;
+    transition:opacity .22s,transform .22s;max-width:min(92vw,460px)}
+  .toast.show{display:block;opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .toast .tag{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--am);font-weight:700}
+  .toast .tt{font-size:17px;font-weight:800;margin-top:3px}
+  .toast .tx{font-size:12.5px;color:var(--mut);line-height:1.6;margin-top:3px}
+  .toast .x{position:absolute;top:8px;right:8px;width:32px;height:32px;border:none;background:transparent;
+    font-size:18px;color:var(--dim);cursor:pointer;border-radius:8px}
+  #starCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:55;display:none}
+  @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+  /* ---------- responsive ---------- */
+  @media (max-width:1100px){
+    .grid{grid-template-columns:270px minmax(0,1fr)}
+    .feedback{grid-column:1/-1}
+    .feedback .fb-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+  }
+  @media (max-width:760px){
+    .wrap{padding:8px 8px 20px}
+    .grid{grid-template-columns:1fr;gap:10px}
+    .panel{padding:13px}
+    /* 舞台置顶吸顶但缩小：画面居中、宽高比固定，人物等比缩放不拉伸，
+       给下方滑杆区留出空间，一屏尽量看全 */
+    .stage-panel{order:-1;position:sticky;top:6px;z-index:30;padding:8px}
+    .stage-top{padding:0 4px 8px}
+    .stage-top .t{font-size:12px}
+    canvas#sim{width:min(64%,240px);height:auto;aspect-ratio:0.82;margin:0 auto}
+    .stage-foot{display:none}
+    .bubble{font-size:13.5px;padding:7px 12px}
+    .away-banner{top:10px;padding:10px 16px 9px}
+    .away-banner .big{font-size:20px}
+    .away-banner .sub{font-size:12.5px}
+    .danger{left:10px;bottom:52px;width:196px;padding:10px 12px 11px}
+    .danger .dt{font-size:14px}
+    /* 模式四格一行省高度；滑杆区放大：粗轨道、大滑块、高触摸区，拇指好点 */
+    .modes{grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+    .mode{min-height:52px;padding:7px 2px;text-align:center}
+    .mode .code{font-size:11px}
+    .mode .name{font-size:13px;margin-top:3px}
+    .mode .desc{display:none}
+    .ctl{margin-bottom:12px}
+    .ctl-head{margin-bottom:2px}
+    .ctl-head label{font-size:16px}
+    .val{font-size:24px}
+    input[type=range]{height:54px}
+    input[type=range]::-webkit-slider-runnable-track{height:14px}
+    input[type=range]::-webkit-slider-thumb{width:40px;height:40px;margin-top:-13px;border-width:4px}
+    input[type=range]::-moz-range-track{height:14px}
+    input[type=range]::-moz-range-thumb{width:34px;height:34px;border-width:4px}
+    .scale{font-size:11.5px}
+    .action-row{margin-top:12px}
+    .btn{min-height:50px;font-size:15px}
+    /* 数据卡片纵向堆叠，字大清晰 */
+    .feedback .fb-grid{grid-template-columns:1fr}
+    .score-hero{padding:6px 10px;gap:10px;margin-bottom:8px;border-radius:13px}
+    .ring{width:58px;height:58px}
+    .ring svg{width:58px;height:58px}
+    .ring .num b{font-size:14px}
+    .ring .num span{font-size:7.5px;margin-top:2px;letter-spacing:.06em}
+    .score-hero .grade{font-size:16px}
+    .title-badge{font-size:11px;padding:2px 8px;margin-left:6px}
+    .score-hero p{font-size:11.5px;margin-top:2px}
+    .score-hero .stage-label{display:none}
+    .metric{margin-bottom:18px}
+    .metric-head .n{font-size:15px}
+    .metric-head .v{font-size:20px}
+    .bar{height:12px}
+    canvas#wave{height:90px}
+    .mini-grid{grid-template-columns:1fr;gap:10px}
+    .mini{display:flex;justify-content:space-between;align-items:center;
+      padding:14px 16px;text-align:left}
+    .mini b{font-size:22px}
+    .mini span{order:-1;font-size:13.5px;margin-top:0}
+    .src-line{font-size:13px}
+    .egg button{min-height:54px;font-size:15px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="grid">
+    <!-- 左：参数控制 -->
+    <section class="panel" aria-label="参数控制面板">
+      <h2>参数控制<span class="en">CONTROL</span></h2>
+
+      <div class="modes" id="modes"></div>
+
+      <div class="ctl">
+        <div class="ctl-head"><label for="force">相对力度<span>RELATIVE FORCE</span></label>
+          <span class="val"><span id="forceVal">55</span><small>%</small></span></div>
+        <input type="range" id="force" min="0" max="100" step="1" value="55">
+        <div class="scale"><span>0 轻柔</span><span>50</span><span>100 强劲</span></div>
+      </div>
+
+      <div class="ctl amber">
+        <div class="ctl-head"><label for="angle">腰椎屈曲角<span>LUMBAR FLEXION</span></label>
+          <span class="val"><span id="angleVal">17</span><small>°</small></span></div>
+        <input type="range" id="angle" min="0" max="40" step="1" value="17">
+        <div class="scale"><span>0° 中立</span><span>20°</span><span>40°</span></div>
+      </div>
+
+      <div class="ctl violet">
+        <div class="ctl-head"><label for="freq">频率<span>FREQUENCY</span></label>
+          <span class="val"><span id="freqVal">1.40</span><small>Hz</small></span></div>
+        <input type="range" id="freq" min="0.5" max="2" step="0.01" value="1.4">
+        <div class="scale"><span>0.5 缓慢</span><span>1.33–1.81 实测均值</span><span>2.0 快速</span></div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="btn ghost" id="randomBtn">一键随机参数</button>
+      </div>
+    </section>
+
+    <!-- 中：骨架模型 -->
+    <section class="panel stage-panel" aria-label="骨架模型仿真画面">
+      <div class="score-hero">
+        <div class="ring">
+          <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
+            <circle cx="52" cy="52" r="45" fill="none" stroke="#e2e8f0" stroke-width="9"/>
+            <circle id="ringArc" cx="52" cy="52" r="45" fill="none" stroke="#059669" stroke-width="9"
+              stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="60"/>
+          </svg>
+          <div class="num"><b id="scoreNum">—</b><span>综合得分</span></div>
+        </div>
+        <div>
+          <div><span class="grade" id="grade">—</span><span class="title-badge" id="titleBadge">称号 · —</span></div>
+          <p id="gradeNote">调节参数，观察推算值变化。综合得分只是把几项模拟指标加权的主观评分。</p>
+        </div>
+        <div class="stage-label">骨架模型仿真<span>MOTION CAPTURE · SIDE VIEW</span></div>
+      </div>
+      <div class="stage"><canvas id="sim"></canvas><div class="bubble" id="bubble" aria-hidden="true"></div><div class="bubble a" id="bubbleA" aria-hidden="true">？</div>
+        <div class="away-banner" id="awayBanner" role="status">
+          <div class="big">实验对象已离场</div>
+          <div class="sub" id="awaySub">把力度降到 90% 以下，或频率降到 1.9 Hz 以下，她就回来</div>
+        </div>
+        <div class="danger" id="danger" role="status">
+          <div class="dt">极端参数持续中 · <b id="dangerSec">10</b> 秒后她离场</div>
+          <div class="ds">把力度降到 90% 以下，或频率降到 1.9 Hz 以下，可取消</div>
+          <div class="track"><i class="fill" id="dangerFill"></i></div>
+        </div>
+      </div>
+      <div class="stage-foot">
+        <span class="chip"><i style="background:#0369a1"></i>主动单元</span>
+        <span class="chip"><i style="background:#c2410c"></i>反馈单元</span>
+      </div>
+    </section>
+
+    <!-- 右：反馈数据 -->
+    <section class="panel feedback" aria-label="模拟反馈数据面板">
+      <h2>模拟反馈数据<span class="en">FEEDBACK</span></h2>
+      <div class="fb-grid">
+        <div>
+          <div class="metric">
+            <div class="metric-head"><span class="n">椎间盘内压 L4/L5<span>INTRADISCAL PRESSURE</span></span>
+              <span class="v" id="mPressure">—<small> MPa</small></span></div>
+            <div class="bar"><i id="bPressure"></i></div>
+          </div>
+          <div class="metric">
+            <div class="metric-head"><span class="n">舒适度评分（主观模拟）<span>COMFORT</span></span>
+              <span class="v" id="mComfort">—<small> / 100</small></span></div>
+            <div class="bar"><i id="bComfort"></i></div>
+          </div>
+          <div class="metric">
+            <div class="metric-head"><span class="n">稳定性（主观模拟）<span>STABILITY</span></span>
+              <span class="v" id="mStability">—<small> / 100</small></span></div>
+            <div class="bar"><i id="bStability"></i></div>
+          </div>
+        </div>
+        <div>
+          <div class="wave-box">
+            <div class="wt"><span>椎间盘内压波形 · 推算</span><b id="wavePeak">峰值 — MPa</b></div>
+            <canvas id="wave"></canvas>
+          </div>
+          <div class="mini-grid">
+            <div class="mini"><b id="mPeak">—</b><span>腰椎压缩载荷 N（推算）</span></div>
+            <div class="mini"><b id="mEnergy">—</b><span>能耗 kcal/min（推算）</span></div>
+            <div class="mini"><b id="mDelay">—</b><span>心率 bpm（推算）</span></div>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn primary" id="reportBtn">生成实验报告卡</button>
+    </section>
+  </div>
+
+  <!-- 数据来源一行 -->
+  <section class="panel sources" aria-label="数据来源">
+    <p class="src-line">数据来源：<a href="https://pubmed.ncbi.nlm.nih.gov/10222525/" target="_blank" rel="noopener">Wilke 1999</a> 盘内压 · <a href="https://www.ovid.com/jnls/spinejournal/abstract/00007632-198101000-00020~disc-pressure-measurements" target="_blank" rel="noopener">Nachemson 1981</a> 载荷 · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4381984/" target="_blank" rel="noopener">Sidorkewicz &amp; McGill 2014/15</a> 屈曲角与频率 · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8917001/" target="_blank" rel="noopener">Oliva-Lozano 2022</a> 心率能耗；推算与主观模拟，非医学结论。</p>
+  </section>
+</div>
+
+<!-- 实验报告卡 -->
+<div class="report-mask" id="reportMask">
+  <div class="report-box" role="dialog" aria-modal="true" aria-label="实验报告卡">
+    <canvas id="reportCanvas" width="840" height="1050"></canvas>
+    <div class="btns">
+      <button type="button" class="dl" id="reportDownload">下载 PNG 分享</button>
+      <button type="button" class="close" id="reportClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 彩蛋小弹窗 -->
+<div class="toast" id="toast" role="status">
+  <div class="tag">隐藏彩蛋</div>
+  <div class="tt" id="toastTitle">—</div>
+  <div class="tx" id="toastText">—</div>
+  <button type="button" class="x" id="toastClose" aria-label="关闭">×</button>
+</div>
+<canvas id="starCanvas"></canvas>
+
+<!-- 隐藏彩蛋弹窗：极端参数持续 10 秒后触发 -->
+<div class="egg-mask" id="eggMask">
+  <div class="egg" role="alertdialog" aria-modal="true" aria-labelledby="eggTitle">
+    <div class="tag">SYSTEM WARNING · 隐藏彩蛋</div>
+    <h3 id="eggTitle">系统警告：脊柱申请离职</h3>
+    <p>检测到相对力度 ≥90%、频率 ≥1.9 Hz，该极端组合已持续 10 秒。反馈单元已经跑了，L4/L5 椎间盘表示工作强度超出文献观测范围，腰椎正式提交离职申请，理由一栏只写了四个字：压力山大。把参数调回正常范围，她才会回来。</p>
+    <div class="snap" id="eggSnap">—</div>
+    <div class="btns">
+      <button type="button" class="approve" id="eggApprove">批准离职（恢复推荐参数）</button>
+      <button type="button" class="reject" id="eggReject">驳回申请，继续实验</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  /* ---------- 数据定义 ---------- */
+  /* 模式基线锚点：p0=中立位椎间盘内压(MPa, Wilke 1999)，load0=中立位腰椎压缩载荷(N, Nachemson 1981 量级)，
+     angleOpt=文献观测屈曲均值量级的参考值(Sidorkewicz & McGill 2014/2015)，forceOpt/comfortK/stabK 为主观演示设定 */
+  var MODES = [
+    {code:"A", name:"对向支撑", desc:"站立面对面 · 参考屈曲≈17°", forceOpt:[45,65], angleOpt:17, p0:0.50, pFlex:0.011, load0:650, loadFlex:11, comfortK:1.00, stabK:1.00, leanScale:1,   bobScale:1},
+    {code:"B", name:"倾斜支撑", desc:"斜靠平台 · 参考屈曲≈11°",   forceOpt:[35,55], angleOpt:11, p0:0.20, pFlex:0.008, load0:400, loadFlex:9,  comfortK:1.04, stabK:0.94, leanScale:1,   bobScale:0.7},
+    {code:"C", name:"侧向错位", desc:"侧卧错位 · 参考屈曲≈31°",   forceOpt:[40,60], angleOpt:31, p0:0.12, pFlex:0.006, load0:220, loadFlex:5,  comfortK:0.96, stabK:0.90, leanScale:0.35,bobScale:0.3},
+    {code:"D", name:"坐姿支撑", desc:"仰卧平台 · 参考屈曲≈18°",   forceOpt:[35,55], angleOpt:18, p0:0.46, pFlex:0.009, load0:800, loadFlex:10, comfortK:1.02, stabK:0.92, leanScale:0.55,bobScale:1}
+  ];
+  /* 骨架姿态：归一化坐标（x,y），y 向下。两单元骨盆（hip）按真人相对位置对齐：
+     A 站立面对面同高、骨盆相邻；B 斜靠者骨盆在平台边缘与站立者同高、双腿屈曲环绕；
+     C 侧卧同向、骨盆同轴错位；D 主动单元仰卧平台、反馈单元坐姿支撑于上方，
+     两骨盆上下对齐（前端相对），反馈单元屈膝踩台、手撑对方腹部。
+     pelvisBack→pelvisFront 为骨盆段（骶骨端→前端），leanSign 为躯干前倾方向。 */
+  function P(x,y){return {x:x,y:y};}
+  var POSES = {
+    A:{ a:{head:P(.432,.258),neck:P(.448,.328),hip:P(.458,.548),pelvisBack:P(.438,.532),pelvisFront:P(.478,.564),
+           kneeF:P(.502,.688),ankleF:P(.478,.838),kneeB:P(.408,.682),ankleB:P(.378,.838),
+           elbow:P(.512,.442),wrist:P(.532,.532),facing:1,leanSign:1,foot:{x:14,y:0}},
+        b:{head:P(.568,.258),neck:P(.552,.328),hip:P(.542,.548),pelvisBack:P(.562,.532),pelvisFront:P(.522,.564),
+           kneeF:P(.498,.688),ankleF:P(.522,.838),kneeB:P(.592,.682),ankleB:P(.622,.838),
+           elbow:P(.488,.442),wrist:P(.468,.558),facing:-1,leanSign:-1,foot:{x:-14,y:0}} },
+    B:{ a:{head:P(.352,.268),neck:P(.368,.338),hip:P(.392,.556),pelvisBack:P(.372,.540),pelvisFront:P(.412,.572),
+           kneeF:P(.442,.692),ankleF:P(.428,.838),kneeB:P(.342,.686),ankleB:P(.312,.838),
+           elbow:P(.452,.448),wrist:P(.498,.542),facing:1,leanSign:1,foot:{x:14,y:0}},
+        b:{head:P(.678,.348),neck:P(.634,.404),hip:P(.508,.556),pelvisBack:P(.534,.538),pelvisFront:P(.488,.574),
+           kneeF:P(.382,.548),ankleF:P(.386,.702),kneeB:P(.398,.592),ankleB:P(.408,.744),
+           elbow:P(.602,.512),wrist:P(.562,.598),facing:-1,leanSign:-1,foot:{x:-10,y:-6}} },
+    C:{ a:{head:P(.248,.556),neck:P(.312,.572),hip:P(.502,.590),pelvisBack:P(.522,.570),pelvisFront:P(.492,.614),
+           kneeF:P(.648,.614),ankleF:P(.748,.680),kneeB:P(.632,.650),ankleB:P(.722,.708),
+           elbow:P(.388,.636),wrist:P(.478,.638),facing:1,leanSign:1,foot:{x:4,y:-14}},
+        b:{head:P(.262,.608),neck:P(.326,.622),hip:P(.512,.640),pelvisBack:P(.532,.620),pelvisFront:P(.502,.664),
+           kneeF:P(.658,.660),ankleF:P(.758,.715),kneeB:P(.642,.690),ankleB:P(.732,.735),
+           elbow:P(.402,.686),wrist:P(.488,.688),facing:1,leanSign:1,foot:{x:4,y:-14}} },
+    D:{ a:{head:P(.305,.665),neck:P(.365,.685),hip:P(.525,.690),pelvisBack:P(.525,.720),pelvisFront:P(.525,.660),
+           kneeF:P(.665,.700),ankleF:P(.795,.715),kneeB:P(.655,.725),ankleB:P(.780,.735),
+           elbow:P(.445,.710),wrist:P(.510,.715),facing:1,leanSign:1,foot:{x:16,y:-2}},
+        b:{head:P(.512,.345),neck:P(.518,.420),hip:P(.528,.625),pelvisBack:P(.528,.592),pelvisFront:P(.528,.652),
+           kneeF:P(.445,.600),ankleF:P(.465,.728),kneeB:P(.555,.612),ankleB:P(.575,.728),
+           elbow:P(.468,.538),wrist:P(.482,.652),facing:-1,leanSign:-1,foot:{x:-14,y:0}} }
+  };
+  var DRAW_ORDER = {A:["b","a"], B:["a","b"], C:["a","b"], D:["a","b"]};
+
+  var state = { mode:0, force:55, angle:17, freq:1.4, phase:0.6 };
+  var metrics = { pressure:0, comfort:0, stability:0, score:0, peak:0, energy:0, delay:0 };
+  var waveHist = [];
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var sim = $("sim");
+  var wave = $("wave");
+  var wrapEl = document.querySelector(".wrap");
+
+  /* ---------- 彩蛋与娱乐元素状态 ---------- */
+  var egg = { elapsed:0, badElapsed:0, lowElapsed:0, freqElapsed:0, fullElapsed:0, fired:false, shake:0 };
+  var eggShown = {};            /* 每个小彩蛋只弹一次（本次打开内） */
+  var modeSwitches = [];        /* 模式切换时间戳，20 秒内 10 次触发彩蛋 */
+  var bub = { text:"", cand:"", candT:0, shownT:9, override:"", overrideUntil:0, since:0 };
+  var particles = [], particleTick = 0;
+  var headPos = { a:null, b:null };
+  /* 跑走彩蛋：极端参数持续 10 秒，反馈单元站起来跑出画面；
+     参数调回正常范围后倒计时 5 秒，再跑回来复位 */
+  var runaway = { active:false, phase:"home", t:0, k:0, off:0, dir:1,
+                  countdown:-1, modalShown:false, runPhase:0 };
+  function paramsNormal(){
+    /* 极端组合解除即算恢复：力度 <90% 或频率 <1.9 Hz 任一满足，
+       不再额外要求角度/更低阈值，避免调回来了她却不回来 */
+    return state.force < 90 || state.freq < 1.9;
+  }
+  /* 通用站立跑姿（朝右，髋部 x≈.50），跑动时四肢摆动 */
+  function runPose(dir, swing){
+    var s1 = Math.sin(swing), s2 = Math.sin(swing + Math.PI);
+    var p = {
+      head:P(.535,.258), neck:P(.520,.330), hip:P(.500,.550),
+      pelvisBack:P(.478,.535), pelvisFront:P(.520,.565),
+      kneeF:P(.560 + s1*.050, .680 - Math.max(0,-Math.cos(swing))*.030),
+      ankleF:P(.525 + Math.sin(swing-.6)*.075, .835 - Math.max(0,-s1)*.055),
+      kneeB:P(.455 + s2*.050, .680 - Math.max(0,Math.cos(swing))*.030),
+      ankleB:P(.430 + Math.sin(swing+Math.PI-.6)*.075, .835 - Math.max(0,s1)*.055),
+      elbow:P(.565 + s2*.040, .445), wrist:P(.535 + s2*.055, .530),
+      facing:dir, leanSign:dir, foot:{x:14*dir, y:0}
+    };
+    if (dir < 0){
+      ["head","neck","hip","pelvisBack","pelvisFront","kneeF","ankleF","kneeB","ankleB","elbow","wrist"]
+        .forEach(function(k){ p[k] = P(1.0 - p[k].x, p[k].y); });
+    }
+    return p;
+  }
+  /* 当前模式姿态 → 跑姿之间插值，k=0 原姿态、k=1 跑姿 */
+  function blendPose(base, run, k){
+    var out = {};
+    ["head","neck","hip","pelvisBack","pelvisFront","kneeF","ankleF","kneeB","ankleB","elbow","wrist"]
+      .forEach(function(key){
+        out[key] = P(base[key].x + (run[key].x - base[key].x) * k,
+                     base[key].y + (run[key].y - base[key].y) * k);
+      });
+    out.facing = k > 0.5 ? run.facing : base.facing;
+    out.leanSign = k > 0.5 ? run.leanSign : base.leanSign;
+    out.foot = { x: base.foot.x + (run.foot.x - base.foot.x) * k,
+                 y: base.foot.y + (run.foot.y - base.foot.y) * k };
+    return out;
+  }
+  var toastQueue = [], toastBusy = false, toastTimer = null;
+  function pumpToast(){
+    if (toastBusy || !toastQueue.length) return;
+    toastBusy = true;
+    var item = toastQueue.shift();
+    $("toastTitle").textContent = item.title;
+    $("toastText").textContent = item.text;
+    $("toast").classList.add("show");
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  function hideToast(){
+    clearTimeout(toastTimer);
+    $("toast").classList.remove("show");
+    toastBusy = false;
+    setTimeout(pumpToast, 260);
+  }
+  function showToast(key, title, text){
+    if (eggShown[key]) return;
+    eggShown[key] = true;
+    toastQueue.push({title:title, text:text});
+    pumpToast();
+  }
+  $("toastClose").addEventListener("click", hideToast);
+  function registerModeSwitch(){
+    var now = Date.now();
+    modeSwitches = modeSwitches.filter(function(t){ return now - t < 20000; });
+    modeSwitches.push(now);
+    if (modeSwitches.length >= 10){
+      modeSwitches = [];
+      showToast("choice", "选择困难症确诊", "20 秒内切换模式 10 次。系统建议：随便选一个，脊柱都表示可以配合。");
+    }
+  }
+
+  /* ---------- 模式按钮 ---------- */
+  var modesEl = $("modes");
+  MODES.forEach(function(m,i){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "mode" + (i===0 ? " on" : "");
+    b.setAttribute("aria-pressed", i===0 ? "true" : "false");
+    b.innerHTML = '<span class="code">模式 '+m.code+'</span><span class="name">'+m.name+'</span><span class="desc">'+m.desc+'</span>';
+    b.addEventListener("click", function(){
+      if (i !== state.mode) registerModeSwitch();
+      state.mode = i;
+      Array.prototype.forEach.call(modesEl.children, function(c,j){
+        c.classList.toggle("on", j===i);
+        c.setAttribute("aria-pressed", j===i ? "true" : "false");
+      });
+      /* 切模式保持用户调好的全部参数，不自动恢复/弹回 */
+      maybeSpeak();
+    });
+    modesEl.appendChild(b);
+  });
+
+  /* ---------- 滑杆 ---------- */
+  function bindSlider(id, key, fmt, valId){
+    var el = $(id);
+    function sync(){
+      var v = parseFloat(el.value);
+      state[key] = v;
+      $(valId).textContent = fmt(v);
+      var pct = (v - parseFloat(el.min)) / (parseFloat(el.max) - parseFloat(el.min)) * 100;
+      el.style.setProperty("--fill", pct + "%");
+    }
+    el.addEventListener("input", function(e){
+      sync();
+      if (e.isTrusted) maybeSpeak();
+    });
+    sync();
+    return el;
+  }
+  var forceEl = bindSlider("force","force",function(v){return Math.round(v);},"forceVal");
+  var angleEl = bindSlider("angle","angle",function(v){return Math.round(v);},"angleVal");
+  var freqEl = bindSlider("freq","freq",function(v){return v.toFixed(2);},"freqVal");
+
+  /* ---------- 指标模型 ---------- */
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+  function gauss(x, mu, sigma){ var d = (x-mu)/sigma; return Math.exp(-0.5*d*d); }
+  function computeMetrics(){
+    var m = MODES[state.mode], f = state.force, a = state.angle, q = state.freq;
+    var forceMid = (m.forceOpt[0] + m.forceOpt[1]) / 2;
+    var angleDev = Math.abs(a - m.angleOpt);
+    /* 椎间盘内压(MPa)：模式中立锚点 + 屈曲增量(站立 0.50→前屈 1.1 的斜率量级) + 力度/频率动态增量 */
+    var pressure = m.p0 + a*m.pFlex + (f-50)*0.0015 + Math.max(0,q-1.5)*0.08;
+    pressure = clamp(pressure, 0.08, 1.60);
+    /* 腰椎压缩载荷(N)：模式中立锚点 + 屈曲/力度/频率增量，上限低于圆背提 20kg 的极端量级 */
+    var load = m.load0 + a*m.loadFlex + (f-50)*4 + Math.max(0,q-1.5)*300;
+    load = Math.round(clamp(load, 150, 2400) / 10) * 10;
+    /* 心率(bpm)：落在文献平均 90–130、峰值约 170 的量级内 */
+    var hr = Math.round(clamp(78 + f*0.35 + (q-0.5)*18, 70, 170));
+    /* 能耗(kcal/min)：文献约 3.6±1.3，默认参数下约 3.6 */
+    var energy = clamp(1.4 + f*0.018 + q*0.85, 1.5, 5.2);
+    /* 以下三项无医学标准，为主观模拟评分 */
+    var comfort = 94 * gauss(f, forceMid, 26) * (0.45 + 0.55*gauss(a, m.angleOpt, 12)) *
+                  (0.55 + 0.45*gauss(q, 1.45, 0.5)) * m.comfortK;
+    var stability = (96 - Math.max(0,q-1.8)*60 - Math.max(0,0.8-q)*18 - Math.max(0,f-72)*0.85 -
+                     Math.max(0,18-f)*0.5 - angleDev*0.45) * m.stabK;
+    comfort = clamp(comfort, 2, 99);
+    stability = clamp(stability, 3, 99);
+    var pressureScore = clamp(100 - Math.max(0, pressure-0.6)*55, 5, 100);
+    var score = comfort*0.45 + stability*0.30 + pressureScore*0.25;
+    return {
+      pressure: pressure, comfort: comfort, stability: stability,
+      /* 校准系数使最优参数组合恰好可达 100.0（满分彩蛋） */
+      score: clamp(score * 1.041, 1, 100),
+      peak: load, energy: energy, delay: hr
+    };
+  }
+  function angleDev(){ return Math.abs(state.angle - MODES[state.mode].angleOpt); }
+  function paramsSuitable(){
+    var m = MODES[state.mode];
+    return state.force >= m.forceOpt[0] && state.force <= m.forceOpt[1] &&
+           angleDev() <= 5 && state.freq >= 1.2 && state.freq <= 1.7 && metrics.score >= 72;
+  }
+  function titleFor(score){
+    if (score >= 82) return {t:"稳健",     c:"#047857", bg:"#ecfdf5", bd:"#6ee7b7"};
+    if (score >= 66) return {t:"新手",     c:"#0369a1", bg:"#e8f4fc", bd:"#7dd3fc"};
+    if (score >= 48) return {t:"离谱",     c:"#b45309", bg:"#fffbeb", bd:"#fcd34d"};
+    return                  {t:"脊柱杀手", c:"#be123c", bg:"#fff1f2", bd:"#fda4af"};
+  }
+  function barColor(kind, v){
+    if (kind === "pressure") return v < 0.6 ? "#059669" : (v < 1.1 ? "#d97706" : "#e11d48");
+    return v >= 72 ? "#059669" : (v >= 48 ? "#d97706" : "#e11d48");
+  }
+  function renderMetrics(){
+    var t = computeMetrics();
+    ["pressure","comfort","stability","score"].forEach(function(k){
+      metrics[k] += (t[k] - metrics[k]) * 0.14;
+    });
+    metrics.peak = t.peak; metrics.energy = t.energy; metrics.delay = t.delay;
+    var m = MODES[state.mode];
+
+    $("mPressure").innerHTML = metrics.pressure.toFixed(2) + "<small> MPa</small>";
+    $("bPressure").style.width = clamp(metrics.pressure/2.3*100,0,100) + "%";
+    $("bPressure").style.background = barColor("pressure", metrics.pressure);
+
+    $("mComfort").innerHTML = Math.round(metrics.comfort) + "<small> / 100</small>";
+    $("bComfort").style.width = metrics.comfort + "%";
+    $("bComfort").style.background = barColor("comfort", metrics.comfort);
+    var f = state.force;
+
+    $("mStability").innerHTML = Math.round(metrics.stability) + "<small> / 100</small>";
+    $("bStability").style.width = metrics.stability + "%";
+    $("bStability").style.background = barColor("stability", metrics.stability);
+
+    $("scoreNum").textContent = metrics.score.toFixed(1);
+    var arc = $("ringArc"), C = 282.7;
+    arc.style.strokeDashoffset = (C * (1 - metrics.score/100)).toFixed(1);
+    arc.style.stroke = barColor("comfort", metrics.score);
+    var grade, note;
+    if (metrics.score >= 82){ grade = "优秀组合"; note = "参数接近参考组合。"; }
+    else if (metrics.score >= 66){ grade = "良好"; note = "微调力度或角度还能再涨。"; }
+    else if (metrics.score >= 48){ grade = "一般"; note = "先修最红的那项指标。"; }
+    else { grade = "不推荐"; note = "把角度调回参考值重新调。"; }
+    $("grade").textContent = grade;
+    $("gradeNote").textContent = note;
+    var tb = titleFor(metrics.score), badge = $("titleBadge");
+    badge.textContent = "称号 · " + tb.t;
+    badge.style.color = tb.c; badge.style.background = tb.bg; badge.style.borderColor = tb.bd;
+
+    $("mPeak").textContent = metrics.peak;
+    $("mEnergy").textContent = metrics.energy.toFixed(1);
+    $("mDelay").textContent = metrics.delay;
+  }
+
+  /* ---------- 画布 ---------- */
+  function fitCanvas(cv){
+    var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    var w = Math.max(50, Math.round(r.width)), h = Math.max(50, Math.round(r.height));
+    if (cv.width !== w*dpr || cv.height !== h*dpr){ cv.width = w*dpr; cv.height = h*dpr; }
+    var ctx = cv.getContext("2d");
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {ctx:ctx, w:w, h:h};
+  }
+  function rot(p, c, rad){
+    var dx = p.x-c.x, dy = p.y-c.y, cos = Math.cos(rad), sin = Math.sin(rad);
+    return {x: c.x + dx*cos - dy*sin, y: c.y + dx*sin + dy*cos};
+  }
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+  function drawFigure(ctx, pose, W, H, opt, kind){
+    /* opt: dx/dy 位移(归一化), lean 躯干倾角(弧度,绕髋旋转), color；kind: a 主动(宽肩短发) / b 反馈(细腰长发) */
+    var pts = {};
+    Object.keys(pose).forEach(function(k){
+      if (k === "facing" || k === "leanSign" || k === "foot") return;
+      var p = {x: pose[k].x + opt.dx, y: pose[k].y + opt.dy};
+      if (k === "head" || k === "neck" || k === "elbow" || k === "wrist"){
+        p = rot(p, {x: pose.hip.x + opt.dx, y: pose.hip.y + opt.dy}, opt.lean);
+      }
+      pts[k] = {x: p.x*W, y: p.y*H};
+    });
+    var s = Math.max(0.72, Math.min(1.15, W/760));
+    var male = kind === "a", f = pose.facing;
+    var hair = male ? "#1e3a5f" : "#7c2d12";
+    function sub(a,b){ return {x:a.x-b.x, y:a.y-b.y}; }
+    function add(a,b){ return {x:a.x+b.x, y:a.y+b.y}; }
+    function mul(a,k){ return {x:a.x*k, y:a.y*k}; }
+    function lerp(a,b,t){ return {x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t}; }
+    function norm(a){ var l = Math.hypot(a.x,a.y) || 1; return {x:a.x/l, y:a.y/l}; }
+    /* 脊柱方向与身体正面方向 */
+    var sd = norm(sub(pts.neck, pts.hip));
+    var front = {x:-sd.y*f, y:sd.x*f};
+    /* 分段肢体：锥形填充 + 圆关节 */
+    function tapered(a, b, w1, w2, alpha){
+      var d = norm(sub(b,a)), n = {x:-d.y, y:d.x};
+      ctx.save();
+      ctx.globalAlpha = alpha == null ? 1 : alpha;
+      ctx.fillStyle = opt.color;
+      ctx.shadowColor = "rgba(15,40,70,.18)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x + n.x*w1/2, a.y + n.y*w1/2);
+      ctx.lineTo(b.x + n.x*w2/2, b.y + n.y*w2/2);
+      ctx.lineTo(b.x - n.x*w2/2, b.y - n.y*w2/2);
+      ctx.lineTo(a.x - n.x*w1/2, a.y - n.y*w1/2);
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.beginPath(); ctx.arc(a.x, a.y, w1/2, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, w2/2, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+    var limbK = male ? 1.18 : 0.92; /* 体型差异：男方四肢更粗 */
+    /* 远侧腿（半透明纵深） */
+    tapered(pts.hip, pts.kneeB, 11*s*limbK, 7.5*s*limbK, .32);
+    tapered(pts.kneeB, pts.ankleB, 7.5*s*limbK, 5*s*limbK, .32);
+    /* 近侧腿：大腿 / 小腿 / 足 */
+    tapered(pts.hip, pts.kneeF, 12.5*s*limbK, 8*s*limbK, .95);
+    tapered(pts.kneeF, pts.ankleF, 8*s*limbK, 5*s*limbK, .95);
+    tapered(pts.ankleF, {x: pts.ankleF.x + pose.foot.x*s, y: pts.ankleF.y + pose.foot.y*s}, 5*s, 3.5*s, .95);
+    /* 躯干曲线：肩胸宽、腰收、连到骨盆，男女腰线不同 */
+    /* 胸侧明显比背侧外凸，身体朝向与脸同侧、一眼可辨 */
+    var chestHalf  = (male ? 18 : 17.5) * s;
+    var waistHalf  = (male ? 12 : 8.5) * s;
+    var backHalf   = (male ? 11.5 : 9) * s;
+    var waistBack  = (male ? 9.5 : 7) * s;
+    var shoulderC  = lerp(pts.neck, pts.hip, 0.10);
+    var chest      = add(lerp(pts.neck, pts.hip, 0.30), mul(front, chestHalf));
+    var waist      = add(lerp(pts.neck, pts.hip, 0.64), mul(front, waistHalf));
+    var backTop    = add(shoulderC, mul(front, -backHalf));
+    var backWaist  = add(lerp(pts.neck, pts.hip, 0.60), mul(front, -waistBack));
+    ctx.save();
+    ctx.fillStyle = opt.color; ctx.globalAlpha = 0.16;
+    ctx.strokeStyle = opt.color; ctx.lineWidth = 3*s; ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(pts.neck.x, pts.neck.y);
+    ctx.quadraticCurveTo(add(shoulderC, mul(front, chestHalf*0.9)).x,
+                         add(shoulderC, mul(front, chestHalf*0.9)).y, chest.x, chest.y);
+    ctx.quadraticCurveTo(add(lerp(pts.neck, pts.hip, 0.48), mul(front, waistHalf+2.5*s)).x,
+                         add(lerp(pts.neck, pts.hip, 0.48), mul(front, waistHalf+2.5*s)).y, waist.x, waist.y);
+    ctx.quadraticCurveTo(add(lerp(pts.hip, pts.pelvisFront, 0.4), mul(front, 3*s)).x,
+                         add(lerp(pts.hip, pts.pelvisFront, 0.4), mul(front, 3*s)).y,
+                         pts.pelvisFront.x, pts.pelvisFront.y);
+    ctx.lineTo(pts.pelvisBack.x, pts.pelvisBack.y);
+    ctx.quadraticCurveTo(backWaist.x, backWaist.y, backTop.x, backTop.y);
+    ctx.quadraticCurveTo(lerp(backTop, pts.neck, 0.6).x, lerp(backTop, pts.neck, 0.6).y,
+                         pts.neck.x, pts.neck.y);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1; ctx.stroke();
+    ctx.restore();
+    /* 脊柱曲线（虚线示意腰椎段） */
+    ctx.save();
+    ctx.strokeStyle = opt.color; ctx.globalAlpha = 0.55; ctx.lineWidth = 2.2*s;
+    ctx.setLineDash([4*s, 4*s]); ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(pts.neck.x, pts.neck.y);
+    ctx.quadraticCurveTo(add(lerp(pts.neck, pts.hip, 0.55), mul(front, -3*s)).x,
+                         add(lerp(pts.neck, pts.hip, 0.55), mul(front, -3*s)).y,
+                         pts.hip.x, pts.hip.y);
+    ctx.stroke();
+    ctx.restore();
+    /* 骨盆形状：沿骨盆段的圆角椭圆 */
+    var pelvC = lerp(pts.pelvisBack, pts.pelvisFront, 0.5);
+    var pelvLen = Math.hypot(pts.pelvisFront.x-pts.pelvisBack.x, pts.pelvisFront.y-pts.pelvisBack.y);
+    var pelvAng = Math.atan2(pts.pelvisFront.y-pts.pelvisBack.y, pts.pelvisFront.x-pts.pelvisBack.x);
+    ctx.save();
+    ctx.translate(pelvC.x, pelvC.y); ctx.rotate(pelvAng);
+    ctx.fillStyle = opt.color; ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = opt.color; ctx.lineWidth = 3*s;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, pelvLen/2 + 5*s, (male ? 13 : 15)*s, 0, 0, Math.PI*2);
+    ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    ctx.restore();
+    /* 手臂：远侧半透明 + 近侧上臂/前臂/手 */
+    var shoulder = add(shoulderC, mul(front, 3*s));
+    var elbowB = add(pts.elbow, add(mul(front, -11*s), {x:0, y:5*s}));
+    var wristB = add(pts.wrist, add(mul(front, -11*s), {x:0, y:5*s}));
+    tapered(add(shoulder, mul(front, -6*s)), elbowB, 8*s*limbK, 6*s*limbK, .30);
+    tapered(elbowB, wristB, 6*s*limbK, 4.5*s*limbK, .30);
+    tapered(shoulder, pts.elbow, 9*s*limbK, 6.5*s*limbK, .97);
+    tapered(pts.elbow, pts.wrist, 6.5*s*limbK, 4.5*s*limbK, .97);
+    var handDir = norm(sub(pts.wrist, pts.elbow));
+    tapered(pts.wrist, add(pts.wrist, mul(handDir, 11*s)), 4.5*s, 3*s, .97);
+    /* 颈 + 头（真人头身比：头高约占身高 1/7.5）
+       脸朝向 = 身体正面方向 front：眼/鼻/嘴/眉都在 f 一侧，
+       头发（发顶+长发）都在 -f 一侧（后脑/背侧），四模式同理 */
+    tapered(pts.neck, pts.head, 8*s, 9*s, .95);
+    var headRx = (male ? 16.5 : 15.5) * s, headRy = (male ? 21.5 : 20.5) * s;
+    ctx.save();
+    ctx.translate(pts.head.x, pts.head.y);
+    /* 头随脊柱方向转：头顶沿脊柱延长线，脸朝身体正面。
+       侧卧时头顶指向身体外侧、脸朝上；斜靠时头随躯干后仰 */
+    ctx.rotate(Math.atan2(sd.x, -sd.y) + f * 0.06);
+    /* 女方长发（先画，垂在后脑/背侧 -f，不挡脸） */
+    if (!male){
+      ctx.fillStyle = hair; ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(f*8*s, -15*s);
+      ctx.quadraticCurveTo(-f*4*s, -25*s, -f*15*s, -15*s);
+      ctx.quadraticCurveTo(-f*21*s, 0, -f*17*s, 20*s);
+      ctx.quadraticCurveTo(-f*15*s, 35*s, -f*8*s, 39*s);
+      ctx.quadraticCurveTo(-f*10*s, 20*s, -f*7*s, 5*s);
+      ctx.quadraticCurveTo(-f*4*s, -7*s, f*5*s, -10*s);
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    /* 头部椭圆 */
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = opt.color; ctx.lineWidth = 3.2*s;
+    ctx.shadowColor = "rgba(15,40,70,.18)"; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI*2);
+    ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    /* 鼻尖轮廓：明确凸在脸的一侧（f 侧） */
+    ctx.fillStyle = "#ffffff"; ctx.strokeStyle = opt.color;
+    ctx.lineWidth = 2.4*s; ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(f*(headRx-3.5*s), -5*s);
+    ctx.lineTo(f*(headRx+4.2*s), 2.5*s);
+    ctx.lineTo(f*(headRx-2.5*s), 5.5*s);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* 头发：发顶偏后脑侧，发际线从额头（f 侧高处）斜到后脑（-f 侧低处） */
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    ctx.moveTo(f*(headRx-3*s), -8.5*s);
+    ctx.quadraticCurveTo(f*4*s, -headRy-2*s, -f*6*s, -headRy+1*s);
+    ctx.quadraticCurveTo(-f*(headRx+1*s), -headRy*0.45, -f*(headRx-1*s), male ? -1*s : 4*s);
+    ctx.quadraticCurveTo(-f*6*s, -4.5*s, f*3*s, -7.5*s);
+    ctx.quadraticCurveTo(f*(headRx-6*s), -9.5*s, f*(headRx-3*s), -8.5*s);
+    ctx.closePath(); ctx.fill();
+
+    /* ---------- 表情动画：眨眼 / 眉毛随得分 / 说话时嘴巴开合 ---------- */
+    var nowSec = reducedMotion ? 0 : performance.now()/1000;
+    /* 眨眼：约每 3 秒一次、闭眼约 0.16 秒，男女错开 */
+    var eyeOpen = 1;
+    if (!reducedMotion){
+      var blinkPh = (nowSec + (male ? 1.7 : 0.4)) % (male ? 3.9 : 3.3);
+      if (blinkPh < 0.16)
+        eyeOpen = Math.max(0.08, blinkPh < 0.08 ? 1 - blinkPh/0.08 : (blinkPh-0.08)/0.08);
+    }
+    /* 得分越高眉毛越舒展上扬，分越低眉头越往鼻侧下压 */
+    var scoreT = male ? 0.65 : clamp((metrics.score-45)/40, 0, 1);
+    var browY = -7.5*s - (scoreT-0.5)*3*s;
+    ctx.strokeStyle = male ? "#1e3a5f" : "#7c2d12";
+    ctx.lineWidth = 2.5*s; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(f*11.5*s, browY + (1-scoreT)*3.4*s);            /* 眉头（靠鼻侧） */
+    ctx.quadraticCurveTo(f*7.5*s, browY - (1.2+scoreT)*s,      /* 眉峰 */
+                         f*3.5*s, browY - scoreT*1.4*s);      /* 眉尾 */
+    ctx.stroke();
+    /* 眼睛（眨眼时压扁成一条线）+ 女方睫毛 */
+    ctx.fillStyle = "#16233a";
+    ctx.beginPath();
+    ctx.ellipse(f*8*s, -1*s, 2.3*s, Math.max(0.35*s, 2.7*s*eyeOpen), 0, 0, Math.PI*2);
+    ctx.fill();
+    if (!male && eyeOpen > 0.4){
+      ctx.strokeStyle = "#16233a"; ctx.lineWidth = 1.8*s;
+      ctx.beginPath();
+      ctx.moveTo(f*9.6*s, -3.4*s); ctx.lineTo(f*12.2*s, -4.8*s);
+      ctx.stroke();
+    }
+    /* 腮红在脸颊（f 侧），得分越高越明显 */
+    if (!male && metrics.score >= 62){
+      ctx.fillStyle = "rgba(244,114,182," + (0.16 + scoreT*0.2).toFixed(2) + ")";
+      ctx.beginPath();
+      ctx.ellipse(f*5*s, 5*s, 4.2*s, 2.4*s, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+    /* 嘴巴：说话气泡显示时开合；不说话时弧度随得分（笑↔抿嘴↔下弯） */
+    var speaking = !male && !!bub.text && !reducedMotion && Date.now()-bub.since < 2600;
+    if (speaking){
+      var open = clamp(0.3 + 0.7*Math.abs(Math.sin(nowSec*10.5)) *
+                       (0.72 + 0.28*Math.sin(nowSec*23)), 0.12, 1);
+      ctx.fillStyle = "#9f1239";
+      ctx.beginPath();
+      ctx.ellipse(f*8.8*s, 10.2*s, 3.1*s, (0.9 + 3.6*open)*s, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.ellipse(f*8.8*s, (10.2 + 1.8*open)*s, 1.9*s, 1.1*s, 0, 0, Math.PI*2);
+      ctx.fill();
+    } else if (!male){
+      var curve = (scoreT-0.45)*7.5*s;
+      ctx.strokeStyle = "#9f1239"; ctx.lineWidth = 2.5*s; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(f*4.6*s, 9.8*s - curve*0.35);
+      ctx.quadraticCurveTo(f*8.6*s, 9.8*s + curve, f*12.2*s, 9.8*s - curve*0.35);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#334155"; ctx.lineWidth = 2.2*s; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(f*5*s, 10*s);
+      ctx.quadraticCurveTo(f*8.6*s, 11.6*s, f*11.8*s, 10*s);
+      ctx.stroke();
+    }
+    ctx.restore();
+    /* 关节点；髋关节加大描边 */
+    ["neck","kneeF","ankleF","elbow","wrist"].forEach(function(k){
+      ctx.save();
+      ctx.fillStyle = "#ffffff"; ctx.strokeStyle = opt.color; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(pts[k].x, pts[k].y, 3.8*s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+    ctx.save();
+    ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(pts.hip.x, pts.hip.y, 5.2*s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    return pts;
+  }
+  function drawProps(ctx, W, H, code){
+    var platY = H*0.845;
+    ctx.save();
+    ctx.fillStyle = "#e3ecf6"; ctx.strokeStyle = "#a9bfd8"; ctx.lineWidth = 1.5;
+    if (code === "B"){
+      /* 斜靠板 + 支撑柱 */
+      ctx.beginPath();
+      ctx.moveTo(W*0.500, H*0.615); ctx.lineTo(W*0.705, H*0.385);
+      ctx.lineTo(W*0.735, H*0.415); ctx.lineTo(W*0.535, H*0.645);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      roundRect(ctx, W*0.648, H*0.470, W*0.022, platY - H*0.470, 4); ctx.fill(); ctx.stroke();
+    } else if (code === "C"){
+      /* 床体 + 枕头 */
+      roundRect(ctx, W*0.170, H*0.655, W*0.180, H*0.060, 10);
+      ctx.fillStyle = "#eef4fb"; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e3ecf6";
+      roundRect(ctx, W*0.100, H*0.715, W*0.800, H*0.060, 10); ctx.fill(); ctx.stroke();
+      roundRect(ctx, W*0.140, H*0.775, W*0.720, platY - H*0.775, 6); ctx.fill(); ctx.stroke();
+    } else if (code === "D"){
+      /* 仰卧平台：枕头 + 床垫 + 床座 */
+      roundRect(ctx, W*0.235, H*0.688, W*0.125, H*0.047, 10);
+      ctx.fillStyle = "#eef4fb"; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e3ecf6";
+      roundRect(ctx, W*0.170, H*0.735, W*0.695, H*0.060, 10); ctx.fill(); ctx.stroke();
+      roundRect(ctx, W*0.205, H*0.795, W*0.625, platY - H*0.795, 6); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+    /* 实验平台 */
+    ctx.save();
+    ctx.fillStyle = "#e8eef6"; ctx.strokeStyle = "#b9c9dd"; ctx.lineWidth = 1.5;
+    roundRect(ctx, W*0.06, platY, W*0.88, 16, 6); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "rgba(3,105,161,.55)";
+    ctx.beginPath(); ctx.moveTo(W*0.06, platY); ctx.lineTo(W*0.94, platY); ctx.stroke();
+    ctx.fillStyle = "#6b7d94"; ctx.font = "10px ui-monospace,monospace"; ctx.textAlign = "center";
+    /* 手机端画布变矮时标注上移，保证完整显示不被底部截断 */
+    var below = H - platY;
+    for (var i=0;i<=10;i++){
+      var tx = W*0.06 + W*0.88*i/10;
+      ctx.fillRect(tx, platY+3, 1.5, 6);
+      if (i%2===0) ctx.fillText(String(i*20), tx, platY + Math.min(30, below*0.55));
+    }
+    ctx.fillText("PLATFORM · cm", W/2, platY + Math.min(46, below - 5));
+    ctx.restore();
+  }
+  /* 背景随模式换浅色，切换时渐变过渡 */
+  var MODE_BG = { A:[244,248,252], B:[253,246,236], C:[243,247,241], D:[250,243,248] };
+  var bgCur = MODE_BG.A.slice();
+  function drawSim(){
+    var f = fitCanvas(sim), ctx = f.ctx, W = f.w, H = f.h;
+    var mode = MODES[state.mode], code = mode.code, pose = POSES[code];
+    var bgTgt = MODE_BG[code];
+    for (var bi = 0; bi < 3; bi++) bgCur[bi] += (bgTgt[bi] - bgCur[bi]) * 0.06;
+    ctx.fillStyle = "rgb(" + Math.round(bgCur[0]) + "," + Math.round(bgCur[1]) + "," + Math.round(bgCur[2]) + ")";
+    ctx.fillRect(0,0,W,H);
+    /* 背景网格 */
+    ctx.save();
+    ctx.strokeStyle = "rgba(100,130,170,.14)"; ctx.lineWidth = 1;
+    var step = 44;
+    for (var x = step; x < W; x += step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (var y = step; y < H; y += step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+    ctx.restore();
+
+    drawProps(ctx, W, H, code);
+
+    /* 动画参数：主动单元沿骨盆轴往复，反馈单元同向跟随，骨盆间距小幅变化、不脱离对齐 */
+    var osc = Math.sin(state.phase);
+    var amp = 0.0025 + state.force*0.00016;
+    var angleDev = (state.angle - mode.angleOpt) * 0.006 * mode.leanScale;
+    /* 彩蛋抖动：极端参数持续越久，骨架抖得越厉害 */
+    var sh = reducedMotion ? 0 : egg.shake * egg.shake;
+    function jit(k){ return (Math.random()-0.5) * k * sh; }
+    var idleK = runaway.active ? 0.12 : 1; /* 她离场后主动单元原地发呆 */
+    var opts = {
+      a:{ dx: osc*amp*idleK + jit(0.016),  dy: Math.sin(state.phase*2)*0.002*mode.bobScale*idleK + jit(0.010),
+          lean: pose.a.leanSign * (angleDev + osc*0.030*(0.4+state.force/100)*mode.leanScale*idleK) + jit(0.07),
+          color:"#0369a1" },
+      b:{ dx: osc*amp*0.45 + jit(0.016),   dy: Math.sin(state.phase*2 - 0.6)*0.002*mode.bobScale + jit(0.010),
+          lean: pose.b.leanSign * (angleDev + Math.sin(state.phase-0.55)*0.024*(0.4+state.force/100)*mode.leanScale) + jit(0.07),
+          color:"#c2410c" }
+    };
+    if (code === "D" && !runaway.active){
+      /* 坐姿支撑以纵向起伏为主，仰卧方只小幅跟随 */
+      opts.a.dx *= 0.3;
+      opts.b.dx *= 0.25;
+      opts.b.dy += osc * (0.004 + state.force * 0.00012);
+    }
+    var poseB = pose.b;
+    if (runaway.active){
+      poseB = blendPose(pose.b, runPose(runaway.dir, runaway.runPhase), runaway.k);
+      opts.b.dx = runaway.off;
+      opts.b.dy = -Math.abs(Math.sin(runaway.runPhase)) * 0.014 * runaway.k;
+      opts.b.lean = opts.b.lean * (1 - runaway.k) + runaway.dir * 0.14 * runaway.k;
+    }
+
+    /* 骨盆对齐轴：连接两髋关节的虚线（画在人物之下）；她离场时不画 */
+    if (!runaway.active){
+    var hipA = {x:(pose.a.hip.x+opts.a.dx)*W, y:(pose.a.hip.y+opts.a.dy)*H};
+    var hipB = {x:(pose.b.hip.x+opts.b.dx)*W, y:(pose.b.hip.y+opts.b.dy)*H};
+    ctx.save();
+    ctx.strokeStyle = "rgba(71,85,105,.65)"; ctx.setLineDash([5,6]); ctx.lineWidth = 1.4;
+    var vx = hipB.x-hipA.x, vy = hipB.y-hipA.y, len = Math.hypot(vx,vy) || 1;
+    var ux = vx/len, uy = vy/len, ext = 34;
+    ctx.beginPath();
+    ctx.moveTo(hipA.x-ux*ext, hipA.y-uy*ext);
+    ctx.lineTo(hipB.x+ux*ext, hipB.y+uy*ext);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    var label = "骨盆对齐", midX = (hipA.x+hipB.x)/2, midY = (hipA.y+hipB.y)/2;
+    var labelY = code === "C" ? midY + 34 : (code === "D" ? midY : midY - 26);
+    var labelX = code === "D" ? Math.min(W - 52, midX + 104) : midX;
+    ctx.font = "700 11px \"PingFang SC\",\"Microsoft YaHei\",sans-serif";
+    var tw = ctx.measureText(label).width;
+    ctx.fillStyle = "rgba(255,255,255,.92)";
+    ctx.strokeStyle = "#c3d2e4"; ctx.lineWidth = 1;
+    roundRect(ctx, labelX-tw/2-8, labelY-10, tw+16, 20, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#33465e"; ctx.textAlign = "center";
+    ctx.fillText(label, labelX, labelY+4);
+    ctx.restore();
+    }
+
+    DRAW_ORDER[code].forEach(function(k){
+      var pts = drawFigure(ctx, k === "b" ? poseB : pose[k], W, H, opts[k], k);
+      headPos[k] = { x: pts.head.x / W, y: pts.head.y / H };
+      var bubble = $(k === "b" ? "bubble" : "bubbleA");
+      /* 气泡相对舞台定位；手机端画布居中缩小，需加上画布偏移才对准头顶 */
+      bubble.style.left = (sim.offsetLeft + clamp(pts.head.x, 72, Math.max(72, W-72))) + "px";
+      bubble.style.top = (sim.offsetTop + Math.max(46, pts.head.y - 26)) + "px";
+    });
+    drawParticles(ctx, W, H);
+  }
+  function drawParticles(ctx, W, H){
+    particles.forEach(function(p){
+      var a = Math.sin(Math.PI * clamp(p.life / p.max, 0, 1));
+      ctx.save();
+      ctx.globalAlpha = a * 0.95;
+      ctx.translate(p.x * W, p.y * H);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.type === "heart" ? "#f43f5e" : "#f59e0b";
+      var s = p.size;
+      ctx.beginPath();
+      if (p.type === "heart"){
+        ctx.moveTo(0, s*0.85);
+        ctx.bezierCurveTo(-s*1.15, s*0.1, -s*0.62, -s*0.85, 0, -s*0.28);
+        ctx.bezierCurveTo(s*0.62, -s*0.85, s*1.15, s*0.1, 0, s*0.85);
+      } else {
+        ctx.moveTo(0, -s);
+        ctx.quadraticCurveTo(s*0.16, -s*0.16, s, 0);
+        ctx.quadraticCurveTo(s*0.16, s*0.16, 0, s);
+        ctx.quadraticCurveTo(-s*0.16, s*0.16, -s, 0);
+        ctx.quadraticCurveTo(-s*0.16, -s*0.16, 0, -s);
+      }
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+  function drawWave(){
+    var f = fitCanvas(wave), ctx = f.ctx, W = f.w, H = f.h;
+    ctx.clearRect(0,0,W,H);
+    ctx.save();
+    ctx.strokeStyle = "rgba(100,130,170,.22)"; ctx.lineWidth = 1;
+    [0.25,0.5,0.75].forEach(function(t){
+      ctx.beginPath(); ctx.moveTo(0,H*t); ctx.lineTo(W,H*t); ctx.stroke();
+    });
+    if (waveHist.length > 1){
+      ctx.strokeStyle = "#0369a1"; ctx.lineWidth = 2.2; ctx.lineJoin = "round";
+      ctx.beginPath();
+      waveHist.forEach(function(v,i){
+        var x = i/119*W, y = H - clamp(v,0,1.6)/1.6*(H-8) - 4;
+        if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+      var last = waveHist[waveHist.length-1];
+      ctx.fillStyle = "#0369a1"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc((waveHist.length-1)/119*W, H - clamp(last,0,1.6)/1.6*(H-8) - 4, 3.6, 0, Math.PI*2);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* ---------- 彩蛋逻辑 ---------- */
+  function setSlider(el, v){ el.value = v; el.dispatchEvent(new Event("input")); }
+  function showEggModal(){
+    var m = MODES[state.mode];
+    $("eggSnap").innerHTML =
+      "模式 " + m.code + " · " + m.name + "　相对力度 " + Math.round(state.force) + "%　频率 " + state.freq.toFixed(2) + " Hz<br>" +
+      "腰椎屈曲角 " + Math.round(state.angle) + "°（参考 " + m.angleOpt + "°，偏离 " + Math.round(angleDev()) + "°）<br>" +
+      "推算椎间盘内压 " + metrics.pressure.toFixed(2) + " MPa　综合得分 " + metrics.score.toFixed(1) + "　称号「" + titleFor(metrics.score).t + "」";
+    $("eggMask").classList.add("show");
+    $("eggApprove").focus();
+  }
+  $("eggApprove").addEventListener("click", function(){
+    var m = MODES[state.mode];
+    setSlider(forceEl, Math.round((m.forceOpt[0] + m.forceOpt[1]) / 2));
+    setSlider(angleEl, m.angleOpt);
+    setSlider(freqEl, 1.4);
+    egg.elapsed = 0; egg.fired = false;
+    runaway.countdown = -1; /* 参数已正常，离场倒计时将自动启动，她会回来 */
+    $("eggMask").classList.remove("show");
+  });
+  $("eggReject").addEventListener("click", function(){
+    /* 驳回不锁死恢复：关弹窗后把力度或频率任一降下来，同样自动倒计时回来 */
+    $("eggMask").classList.remove("show");
+  });
+  function startRunaway(){
+    runaway.active = true; runaway.phase = "leaving"; runaway.t = 0;
+    runaway.k = 0; runaway.off = 0; runaway.dir = 1;
+    runaway.countdown = -1; runaway.modalShown = false; runaway.runPhase = 0;
+    bub.override = ""; bub.cand = "__reset__"; bub.candT = 0; bub.shownT = 9;
+    if (reducedMotion){ /* 减少动态效果时直接离场，不跑动 */
+      runaway.phase = "away"; runaway.k = 1; runaway.off = 0.65;
+    }
+  }
+  function updateRunaway(dt){
+    var banner = $("awayBanner"), sub = $("awaySub");
+    if (!runaway.active){
+      banner.classList.remove("show");
+      $("bubbleA").classList.remove("show");
+      return;
+    }
+    runaway.t += dt;
+    if (runaway.phase === "leaving"){
+      runaway.runPhase += dt * 15;
+      runaway.k = clamp(runaway.t / 0.45, 0, 1);
+      var p = clamp((runaway.t - 0.35) / 1.35, 0, 1);
+      runaway.off = 0.65 * p * p; /* 加速跑出画面右侧 */
+      if (runaway.t >= 1.75){
+        runaway.phase = "away"; runaway.t = 0; runaway.off = 0.65; runaway.k = 1;
+        if (!runaway.modalShown){ runaway.modalShown = true; showEggModal(); }
+      }
+    } else if (runaway.phase === "away"){
+      if (paramsNormal()){
+        if (runaway.countdown < 0) runaway.countdown = 5;
+        runaway.countdown -= dt;
+        if (runaway.countdown <= 0){
+          runaway.phase = "returning"; runaway.t = 0; runaway.dir = -1;
+          runaway.countdown = -1;
+          if (reducedMotion){
+            runaway.active = false; runaway.phase = "home";
+            runaway.k = 0; runaway.off = 0; runaway.dir = 1;
+          }
+        }
+      } else {
+        runaway.countdown = -1; /* 参数又拉高，倒计时取消，她不回来 */
+      }
+    } else if (runaway.phase === "returning"){
+      runaway.runPhase += dt * 15;
+      var q = clamp(runaway.t / 1.45, 0, 1);
+      runaway.off = 0.65 * (1 - q) * (1 - q); /* 减速跑回原位 */
+      runaway.k = runaway.t <= 1.45 ? 1 : clamp(1 - (runaway.t - 1.45) / 0.45, 0, 1);
+      if (runaway.t >= 1.95){
+        runaway.active = false; runaway.phase = "home";
+        runaway.k = 0; runaway.off = 0; runaway.dir = 1;
+        bub.override = "我回来了"; bub.overrideUntil = Date.now() + 2000;
+      }
+    }
+    /* 离场横幅 + 倒计时；男方发呆气泡「？」 */
+    if (runaway.phase === "away"){
+      banner.classList.add("show");
+      sub.innerHTML = runaway.countdown >= 0
+        ? "参数已恢复正常 · <b>" + Math.ceil(runaway.countdown) + "</b> 秒后回来"
+        : "把力度降到 90% 以下，或频率降到 1.9 Hz 以下，她就回来";
+      $("bubbleA").classList.add("show");
+    } else {
+      banner.classList.remove("show");
+      $("bubbleA").classList.toggle("show", runaway.phase === "returning");
+    }
+  }
+  function updateEgg(dt){
+    /* 离场触发：力度 ≥90% 且频率 ≥1.9 Hz 持续 10 秒（角度不作要求） */
+    var extreme = state.force >= 90 && state.freq >= 1.9;
+    if (extreme){
+      egg.elapsed += dt;
+      if (egg.elapsed >= 10 && !runaway.active) startRunaway();
+    } else { egg.elapsed = 0; egg.fired = false; }
+    egg.shake = runaway.active ? 0 : clamp(egg.elapsed / 10, 0, 1);
+    sim.parentElement.classList.toggle("alarm", egg.elapsed > 5);
+    /* 倒计时进度提示：让用户知道正在计时、还剩几秒 */
+    var danger = $("danger"), counting = extreme && !runaway.active && egg.elapsed > 0;
+    danger.classList.toggle("show", counting);
+    if (counting){
+      $("dangerSec").textContent = Math.max(1, Math.ceil(10 - egg.elapsed));
+      $("dangerFill").style.width = clamp(egg.elapsed / 10 * 100, 0, 100) + "%";
+    }
+
+    if (metrics.score < 48) egg.badElapsed += dt; else egg.badElapsed = 0;
+
+    /* 全部最低持续 2 秒 */
+    if (state.force <= 0 && state.angle <= 0 && state.freq <= 0.5){
+      egg.lowElapsed += dt;
+      if (egg.lowElapsed >= 2)
+        showToast("low", "参数归零，感情也归零？", "三项参数全部最低、持续 2 秒。反馈单元表示被冷落了，实验台都快睡着了。");
+    } else egg.lowElapsed = 0;
+
+    /* 频率恰好停在文献实测上限 1.81 Hz */
+    if (Math.abs(state.freq - 1.81) < 0.001){
+      egg.freqElapsed += dt;
+      if (egg.freqElapsed >= 0.5)
+        showToast("freq181", "文献上限被你摸到了", "1.81 次/秒是 Sidorkewicz & McGill 实测周期速度的均值上限，你刚好停在了这里。");
+    } else egg.freqElapsed = 0;
+
+    /* 得分恰好 100.0 */
+    if (metrics.score >= 99.95){
+      egg.fullElapsed += dt;
+      if (egg.fullElapsed >= 0.5 && !eggShown.full){
+        showToast("full", "满分选手", "综合得分 100.0。参数组合与当前模式的参考值严丝合缝，脊柱表示非常满意。");
+        starBurst();
+      }
+    } else egg.fullElapsed = 0;
+  }
+  function starBurst(){
+    if (reducedMotion) return;
+    var cv = $("starCanvas"), ctx = cv.getContext("2d");
+    cv.width = window.innerWidth; cv.height = window.innerHeight;
+    cv.style.display = "block";
+    var colors = ["#f59e0b", "#f43f5e", "#0369a1", "#059669"], stars = [], t0 = null;
+    for (var i = 0; i < 150; i++){
+      stars.push({ x: Math.random()*cv.width, y: -30 - Math.random()*cv.height*0.5,
+        vx: (Math.random()-0.5)*60, vy: 130 + Math.random()*220,
+        s: 5 + Math.random()*9, rot: Math.random()*Math.PI, vr: (Math.random()-0.5)*4,
+        c: colors[i % colors.length] });
+    }
+    function tick(ts){
+      if (t0 == null) t0 = ts;
+      var t = (ts - t0) / 1000;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      stars.forEach(function(p){
+        var y = p.y + p.vy * t, x = p.x + p.vx * t;
+        ctx.save();
+        ctx.globalAlpha = clamp(1 - t / 2.8, 0, 1);
+        ctx.translate(x, y); ctx.rotate(p.rot + p.vr * t);
+        ctx.fillStyle = p.c;
+        ctx.beginPath();
+        ctx.moveTo(0, -p.s);
+        ctx.quadraticCurveTo(p.s*0.16, -p.s*0.16, p.s, 0);
+        ctx.quadraticCurveTo(p.s*0.16, p.s*0.16, 0, p.s);
+        ctx.quadraticCurveTo(-p.s*0.16, p.s*0.16, -p.s, 0);
+        ctx.quadraticCurveTo(-p.s*0.16, -p.s*0.16, 0, -p.s);
+        ctx.fill();
+        ctx.restore();
+      });
+      if (t < 2.8) requestAnimationFrame(tick);
+      else { ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = "none"; }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- 反馈单元气泡 ---------- */
+  function desiredBubble(){
+    if (egg.badElapsed >= 4 || egg.elapsed >= 4)
+      return (egg.badElapsed >= 8 || egg.elapsed >= 7) ? "脊柱要抗议了" : "求你了，降一点嘛";
+    if (state.force >= 85) return "轻一点嘛";
+    if (state.freq >= 1.85) return "太快了跟不上";
+    if (angleDev() >= 10) return "脊柱要抗议了";
+    if (paramsSuitable()) return "这个角度刚刚好";
+    return "";
+  }
+  /* 台词情境库：按力度/频率/角度/温柔程度分库，撒娇为主；
+     每库用洗牌袋轮换，一轮内不重复，跨库也不连说同一句 */
+  var LINES = {
+    hard:   ["轻一点嘛", "我的腰要报警了", "你下手没轻重", "脊柱要抗议了", "求你了，降一点嘛"],
+    fast:   ["太快了跟不上", "头晕了", "慢一点享受一下", "等一下嘛，我缓缓"],
+    slow:   ["频率再高点嘛", "再来一次嘛", "抱抱我", "快一点点嘛"],
+    gentle: ["你是不是不爱我了", "频率再高点嘛", "今天怎么这么温柔", "抱抱我", "再用力一点点嘛"],
+    angle:  ["脊柱要抗议了", "我的腰要报警了", "这个角度不对嘛", "换个角度嘛"],
+    good:   ["这个角度刚刚好", "保持住", "就这样，别停嘛", "你最好了", "再来一次嘛"],
+    okFreq: ["慢一点享受一下", "这个角度刚刚好", "保持住", "你最好了"],
+    random: ["今天怎么这么温柔", "再来一次嘛", "抱抱我", "你最好了",
+             "你调参数的样子好认真", "陪我多待一会儿嘛", "人家就喜欢这样"]
+  };
+  var lastSpeakCheck = 0, lastLine = "", lineBags = {}, idleSpeakT = 0, idleCount = 0;
+  function pickLine(key){
+    var pool = LINES[key];
+    if (!lineBags[key] || !lineBags[key].length){
+      var bag = pool.slice();
+      for (var i = bag.length - 1; i > 0; i--){
+        var j = Math.floor(Math.random() * (i + 1)), t = bag[i];
+        bag[i] = bag[j]; bag[j] = t;
+      }
+      /* 新一轮的第一句不与上一句相同 */
+      if (bag.length > 1 && bag[bag.length - 1] === lastLine){
+        var tmp = bag[bag.length - 1];
+        bag[bag.length - 1] = bag[0]; bag[0] = tmp;
+      }
+      lineBags[key] = bag;
+    }
+    var line = lineBags[key].pop();
+    lastLine = line;
+    return line;
+  }
+  function contextKey(){
+    if (state.force >= 85) return "hard";
+    if (state.freq >= 1.85) return "fast";
+    if (angleDev() >= 10) return "angle";
+    if (paramsSuitable()) return "good";
+    if (state.force <= 25) return "gentle";
+    if (state.freq <= 0.8) return "slow";
+    if (state.freq >= 1.33 && state.freq <= 1.81) return "okFreq";
+    return "random";
+  }
+  function speak(key){
+    bub.override = pickLine(key);
+    bub.overrideUntil = Date.now() + 2400;
+    idleSpeakT = 0;
+  }
+  /* 全部参数最低（力度 0、角度 0、频率 0.5 Hz）：女方气泡必须立即弹这句，
+     不走概率、不等计时，条件成立期间一直显示，不被其他台词覆盖 */
+  function allZero(){
+    return state.force <= 0 && state.angle <= 0 && state.freq <= 0.5;
+  }
+  function showAllZeroLine(){
+    bub.override = ""; bub.cand = "__reset__"; bub.candT = 0; bub.shownT = 9;
+    idleSpeakT = 0;
+    lastLine = "你是不是不爱我了";
+    if (bub.text !== lastLine) setBubbleText(lastLine);
+  }
+  /* 调参数时约四成半概率说话，台词按当前情境轮换 */
+  function maybeSpeak(){
+    if (allZero()){ showAllZeroLine(); return; }
+    if (runaway.active) return;
+    var now = Date.now();
+    if (now - lastSpeakCheck < 300) return;
+    lastSpeakCheck = now;
+    if (egg.badElapsed >= 4 || egg.elapsed >= 4) return;
+    if (Math.random() >= 0.45) return;
+    speak(contextKey());
+  }
+  function setBubbleText(text){
+    bub.text = text;
+    bub.since = Date.now(); /* 嘴巴只在台词刚出现的前约 2.6 秒开合 */
+    var el = $("bubble");
+    el.textContent = text;
+    el.classList.toggle("show", !!text);
+  }
+  function updateBubble(dt){
+    if (allZero()){ showAllZeroLine(); return; }
+    if (runaway.active){
+      var line = runaway.phase === "leaving" ? "我先走了"
+               : runaway.phase === "returning" ? "我回来了" : "";
+      if (bub.text !== line) setBubbleText(line);
+      return;
+    }
+    var pleading = egg.badElapsed >= 4 || egg.elapsed >= 4;
+    /* 不调参数时每约 7 秒也撒娇一句：情境台词与随机撒娇交替 */
+    if (!pleading && !(bub.override && Date.now() < bub.overrideUntil)){
+      idleSpeakT += dt;
+      if (idleSpeakT >= 7){
+        idleCount++;
+        speak(idleCount % 2 ? "random" : contextKey());
+      }
+    }
+    if (!pleading && bub.override && Date.now() < bub.overrideUntil){
+      if (bub.text !== bub.override) setBubbleText(bub.override);
+      return;
+    }
+    if (bub.override && Date.now() >= bub.overrideUntil){
+      bub.override = ""; bub.cand = "__reset__"; bub.candT = 0; bub.shownT = 9;
+    }
+    var want = desiredBubble();
+    if (want !== bub.cand){ bub.cand = want; bub.candT = 0; } else bub.candT += dt;
+    bub.shownT += dt;
+    if (bub.cand !== bub.text && bub.candT >= 0.12 && bub.shownT >= 0.45){
+      bub.shownT = 0;
+      setBubbleText(bub.cand);
+    }
+  }
+
+  /* ---------- 头顶爱心/星星粒子：随综合得分，分越高越多越快，分低少慢甚至没有 ---------- */
+  function updateParticles(dt){
+    var intensity = clamp((metrics.score - 45) / 55, 0, 1);
+    if (metrics.score >= 50 && !runaway.active && !reducedMotion && headPos.a && headPos.b){
+      particleTick += dt;
+      if (particleTick >= 0.34 - intensity * 0.26){
+        particleTick = 0;
+        ["a", "b"].forEach(function(k){
+          if (Math.random() > 0.35 + intensity * 0.65) return;
+          particles.push({
+            x: headPos[k].x + (Math.random()-0.5)*0.05, y: headPos[k].y - 0.045,
+            vx: (Math.random()-0.5)*0.02,
+            vy: -(0.025 + intensity * 0.075) * (0.8 + Math.random()*0.5),
+            life: 0, max: 1.4 + Math.random()*0.7,
+            size: (5 + Math.random()*5) * (0.8 + intensity * 0.5),
+            rot: (Math.random()-0.5)*0.6,
+            type: Math.random() < 0.35 + intensity * 0.4 ? "heart" : "star"
+          });
+        });
+      }
+    }
+    particles = particles.filter(function(p){
+      p.life += dt;
+      p.x += p.vx * dt + Math.sin(p.life * 5) * 0.0006;
+      p.y += p.vy * dt;
+      return p.life < p.max;
+    });
+  }
+
+  /* ---------- 一键随机参数 ---------- */
+  $("randomBtn").addEventListener("click", function(){
+    setSlider(forceEl, Math.floor(Math.random() * 101));
+    setSlider(angleEl, Math.floor(Math.random() * 41));
+    setSlider(freqEl, Math.round((0.5 + Math.random() * 1.5) * 100) / 100);
+  });
+
+  /* ---------- 实验报告卡 ---------- */
+  function drawReport(){
+    var cv = $("reportCanvas"), ctx = cv.getContext("2d");
+    var m = MODES[state.mode], tb = titleFor(metrics.score);
+    var g = ctx.createLinearGradient(0, 0, 0, 1050);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#eef4fb");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 840, 1050);
+    ctx.strokeStyle = "#b9c9dd"; ctx.lineWidth = 2; ctx.strokeRect(14, 14, 812, 1022);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#6b7d94";
+    ctx.font = "600 19px ui-monospace,monospace";
+    ctx.fillText("B I O M E C H A N I C S   S I M U L A T I O N", 420, 78);
+    ctx.fillStyle = "#16233a";
+    ctx.font = "800 46px \"PingFang SC\",\"Microsoft YaHei\",sans-serif";
+    ctx.fillText("生物力学仿真实验报告", 420, 140);
+    ctx.fillStyle = "#46586f";
+    ctx.font = "500 25px \"PingFang SC\",\"Microsoft YaHei\",sans-serif";
+    ctx.fillText("模式 " + m.code + " · " + m.name, 420, 186);
+    /* 得分环 */
+    ctx.lineWidth = 17; ctx.strokeStyle = "#e2e8f0";
+    ctx.beginPath(); ctx.arc(420, 330, 102, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = barColor("comfort", metrics.score); ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(420, 330, 102, -Math.PI/2, -Math.PI/2 + Math.PI*2*clamp(metrics.score/100, 0, 1));
+    ctx.stroke();
+    ctx.fillStyle = "#16233a";
+    ctx.font = "800 72px ui-monospace,monospace";
+    ctx.fillText(metrics.score.toFixed(1), 420, 350);
+    ctx.fillStyle = "#6b7d94";
+    ctx.font = "500 18px \"PingFang SC\",\"Microsoft YaHei\",sans-serif";
+    ctx.fillText("综合得分 · 主观模拟", 420, 392);
+    /* 评级 + 称号 */
+    var gradeLine = $("grade").textContent + "　·　称号「" + tb.t + "」";
+    ctx.font = "800 31px \"PingFang SC\",\"Microsoft YaHei\",sans-serif";
+    var gw = ctx.measureText(gradeLine).width;
+    ctx.fillStyle = tb.bg; ctx.strokeStyle = tb.bd; ctx.lineWidth = 1.5;
+    roundRect(ctx, 420 - gw/2 - 26, 462, gw + 52, 54, 27); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = tb.c;
+    ctx.fillText(gradeLine, 420, 499);
+    /* 数据行 */
+    var rows = [
+      ["相对力度", Math.round(state.force) + " %"],
+      ["腰椎屈曲角（参考 " + m.angleOpt + "°）", Math.round(state.angle) + " °"],
+      ["频率", state.freq.toFixed(2) + " Hz"],
+      ["椎间盘内压 L4/L5（推算）", metrics.pressure.toFixed(2) + " MPa"],
+      ["腰椎压缩载荷（推算）", metrics.peak + " N"],
+      ["心率（推算）", metrics.delay + " bpm"],
+      ["能耗（推算）", metrics.energy.toFixed(1) + " kcal/min"],
+      ["舒适度 / 稳定性（主观模拟）", Math.round(metrics.comfort) + " / " + Math.round(metrics.stability)]
+    ];
+    rows.forEach(function(r, i){
+      var y = 576 + i * 46;
+      ctx.textAlign = "left"; ctx.fillStyle = "#46586f";
+      ctx.font = "500 24px \"PingFang SC\",\"Microsoft YaHei\",sans-serif";
+      ctx.fillText(r[0], 96, y);
+      ctx.textAlign = "right"; ctx.fillStyle = "#16233a";
+      ctx.font = "700 26px ui-monospace,monospace";
+      ctx.fillText(r[1], 744, y);
+      if (i < rows.length - 1){
+        ctx.strokeStyle = "#d7e0ec"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(96, y + 15); ctx.lineTo(744, y + 15); ctx.stroke();
+      }
+    });
+    ctx.textAlign = "center"; ctx.fillStyle = "#6b7d94";
+    ctx.font = "400 19px \"PingFang SC\",\"Microsoft YaHei\",sans-serif";
+    ctx.fillText("推算值按生物力学文献量级锚点插值 · 舒适度、稳定性与称号为主观模拟", 420, 952);
+    ctx.fillText("非医学结论 · 参数由滑杆手动调节", 420, 984);
+    var d = new Date();
+    ctx.font = "500 19px ui-monospace,monospace";
+    ctx.fillText(d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" +
+                 String(d.getDate()).padStart(2,"0"), 420, 1018);
+  }
+  $("reportBtn").addEventListener("click", function(){
+    drawReport();
+    $("reportMask").classList.add("show");
+  });
+  $("reportClose").addEventListener("click", function(){
+    $("reportMask").classList.remove("show");
+  });
+  $("reportMask").addEventListener("click", function(e){
+    if (e.target === this) this.classList.remove("show");
+  });
+  $("reportDownload").addEventListener("click", function(){
+    drawReport();
+    $("reportCanvas").toBlob(function(blob){
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "实验报告卡-" + titleFor(metrics.score).t + "-" + metrics.score.toFixed(1) + ".png";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    }, "image/png");
+  });
+
+  /* ---------- 主循环 ---------- */
+  var lastTs = null, waveTick = 0;
+  function frame(ts){
+    if (lastTs == null) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs)/1000);
+    lastTs = ts;
+    if (!reducedMotion){
+      state.phase += dt * state.freq * Math.PI * 2;
+      waveTick += dt;
+      if (waveTick > 0.045){
+        waveTick = 0;
+        var inst = metrics.pressure * (1 + 0.16*Math.sin(state.phase));
+        waveHist.push(inst);
+        if (waveHist.length > 120) waveHist.shift();
+        var peak = Math.max.apply(null, waveHist);
+        $("wavePeak").textContent = "峰值 " + peak.toFixed(2) + " MPa";
+      }
+    }
+    updateEgg(dt);
+    updateRunaway(dt);
+    updateBubble(dt);
+    updateParticles(dt);
+    wrapEl.classList.toggle("screen-shake", state.force >= 100 && !reducedMotion);
+    renderMetrics();
+    drawSim();
+    drawWave();
+    requestAnimationFrame(frame);
+  }
+  /* 初始指标直接到位，避免从 0 爬升 */
+  var init = computeMetrics();
+  metrics.pressure = init.pressure; metrics.comfort = init.comfort;
+  metrics.stability = init.stability; metrics.score = init.score;
+  requestAnimationFrame(frame);
+  /* 时间彩蛋：打开页面按现实时间触发 */
+  var hour = new Date().getHours();
+  var timeEgg = null;
+  if (hour >= 6 && hour < 9)
+    timeEgg = ["morning", "早安实验员", "一大早就开实验台，脊柱还没睡醒。先从温柔参数开始热身。"];
+  else if (hour >= 11 && hour < 14)
+    timeEgg = ["noon", "午休也要实验吗", "饭点了还在调参数。实验不跑，先吃饭，腰椎也需要午休。"];
+  else if (hour >= 22 || hour < 2)
+    timeEgg = ["night", "夜深了，注意脊柱", "这个点还在调参数。实验可以明天继续，腰椎建议先下班休息。"];
+  if (timeEgg){
+    setTimeout(function(){ showToast(timeEgg[0], timeEgg[1], timeEgg[2]); }, 1200);
+  }
+})();
+</script>
+</body>
+</html>
